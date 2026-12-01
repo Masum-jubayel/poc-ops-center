@@ -1485,11 +1485,11 @@ async function readSheet(file,prefer){const X=await loadXLSX();const buf=await f
   return {headers:rows[hi].map(h=>String(h).trim()),rows:rows.slice(hi+1),sheet:sn}}
 const SPEC={
   inrico:{l:"Inrico devices",f:[["id","Device ID",["user id","uid","account","id"]],["state","Online state",["state","status","online"]],["name","Device name",["user name","name"]],["imei","IMEI",["imei"]],["pkg","Package",["card version","card_version","package","setmeal"]],["remark","Remark",["remark","note"]],["version","Firmware",["version","firmware"]],["sim","SIM / ICCID",["sim","iccid"]],["group","Group",["group"]],["company","Company",["company","customer"]],["validity","Licence end",["validity","effective","expir","valid"]],["last","Last online",["last online","last_online","lastonline"]]],req:["id","sim"]},
-  jasper:{l:"Telus Jasper SIMs",f:[["iccid","ICCID",["iccid"]],["deviceId","Device ID",["device id","end consumer","device"]],["status","Status",["sim status","status"]],["customer","Customer",["customer","account"]],["type","Device type",["device type","type"]],["msisdn","MSISDN",["msisdn","phone","mdn"]],["plan","Rate plan",["rate plan","plan"]],["activated","Activated",["activation","activated"]],["usage","Usage MB",["usage","data"]],["session","In session",["session"]],["added","Date added",["date added","added"]]],req:["iccid","status"]},
+  jasper:{l:"Telus Jasper SIMs",f:[["iccid","ICCID",["iccid"]],["deviceId","Device ID",["device id","end consumer","device"]],["status","Status",["sim status","status"]],["customer","Customer",["customer","account"]],["type","Device type",["device type","type"]],["msisdn","MSISDN",["msisdn","phone","mdn"]],["plan","Rate plan",["rate plan","plan"]],["activated","Activated",["activation","activated"]],["usage","Usage MB",["usage","data"]],["session","In session",["session"]],["added","Date added",["date added","added"]],["last","Last used",["last used","last session","last data"]]],req:["iccid","status"]},
   simplex:{l:"Simplex SIMs",f:[["iccid","ICCID",["iccid","sim"]],["name","Name",["external","device name","name"]],["status","Status",["status"]],["msisdn","MSISDN",["msisdn","phone"]],["imei","IMEI",["imei"]],["customer","Company",["company","customer"]]],req:["iccid","status"]},
   hologram:{l:"Hologram SIMs",f:[["iccid","ICCID",["iccid","sim"]],["name","Device name",["device name","name","device"]],["status","State",["state","status"]],["msisdn","Phone",["phone","msisdn"]]],req:["iccid","status"]}};
 const nh=s=>String(s).toLowerCase().replace(/[_\-]+/g," ").replace(/\s+/g," ").trim();
-function guessType(h){const H=h.map(nh).join("|");if(/imei/.test(H)&&/(validity|effective|company|online)/.test(H)&&!/rate plan/.test(H))return "inrico";if(/rate plan|customer/.test(H)&&/iccid/.test(H))return "jasper";if(/state/.test(H)&&/(sim|iccid)/.test(H)&&!/company/.test(H))return "hologram";if(/(iccid|sim)/.test(H))return "simplex";return "inrico"}
+function guessType(h){const H=h.map(nh).join("|");if(/imei/.test(H)&&/(validity|effective|company|online)/.test(H)&&!/rate plan/.test(H)&&!/iccid/.test(H))return "inrico";if(/rate plan|customer/.test(H)&&/iccid/.test(H))return "jasper";if(/state/.test(H)&&/(sim|iccid)/.test(H)&&!/company/.test(H))return "hologram";if(/(iccid|sim)/.test(H))return "simplex";return "inrico"}
 function guessMap(type,h){const H=h.map(nh);const used=new Set();const map={};for(const [k,,keys] of SPEC[type].f){let idx=-1;for(const kw of keys){idx=H.findIndex((x,i)=>!used.has(i)&&(x===kw||x.includes(kw)));if(idx>=0)break}if(idx>=0){used.add(idx);map[k]=idx}else map[k]=-1}return map}
 const pad2=n=>String(n).padStart(2,"0");
 function toISO(v){if(v==null||v==="")return "";if(v instanceof Date&&!isNaN(v))return `${v.getFullYear()}-${pad2(v.getMonth()+1)}-${pad2(v.getDate())}T${pad2(v.getHours())}:${pad2(v.getMinutes())}:00`;
@@ -1508,7 +1508,7 @@ function buildPayload(type,parsed,map,opt){
     const companies=[...byCo].map(([name,devices])=>{const k=known.get(normCo(name));return {id:k?k.id:"m"+[...normCo(name)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36),name:k?k.name:name,agent:k?k.agent:"",devices}});
     return {companies}}
   const rows=parsed.rows.map(r=>{const ic=simStr(r[map.iccid]);if(!ic)return null;
-    if(type==="jasper")return [ic,String(g(r,"deviceId")),String(g(r,"status")),String(g(r,"customer")),String(g(r,"type")),String(g(r,"msisdn")),String(g(r,"plan")),toISO(g(r,"activated")).slice(0,10),String(g(r,"usage")),String(g(r,"session")),toISO(g(r,"added")).slice(0,10)];
+    if(type==="jasper")return [ic,String(g(r,"deviceId")),String(g(r,"status")),String(g(r,"customer")),String(g(r,"type")),String(g(r,"msisdn")),String(g(r,"plan")),toISO(g(r,"activated")).slice(0,10),String(g(r,"usage")),String(g(r,"session")),toISO(g(r,"added")).slice(0,10)].concat(map.last>=0?[toISO(g(r,"last"))]:[]);
     if(type==="hologram")return [ic,String(g(r,"name")),String(g(r,"status")).toUpperCase(),String(g(r,"msisdn"))];
     return [ic,String(g(r,"name")),String(g(r,"status")).toUpperCase(),String(g(r,"msisdn")),String(g(r,"imei")),String(g(r,"customer"))]}).filter(Boolean);
   return {[type]:rows}}
@@ -1547,7 +1547,7 @@ VIEWS.data=v=>{
   v.append(secH("Data hub","Upload platform files by hand, export everything, back up and restore the database."));
   // sources
   const rows=[["inrico","Inrico","Companies, devices, licences"],["jasper","Telus Jasper","SIM status, customer, plan"],["simplex","Simplex","SIM status, company"],["hologram","Hologram","SIM status, name"]];
-  v.append(dataSlots(rows));
+  v.append(el("p",{class:"hint",style:"margin:0 0 10px"},"Weekly files: use the one-click export buttons \u2014 ",el("a",{href:"tools.html",target:"_blank",rel:"noopener",style:"color:var(--acc,#22d3ee);font-weight:700"},"get the 4 buttons and steps"),". Then drop each file on its slot below and click Import."));v.append(dataSlots(rows));
   // manual upload (auto-detect / backup restore)
   if(isA){const up=el("div",{class:"card mt"},el("h3",{text:"Other upload: restore a backup or auto-detect a file"}));const body=el("div");
     const fileIn=el("input",{type:"file",accept:".xlsx,.xls,.csv,.json",hidden:true});
@@ -1574,7 +1574,7 @@ VIEWS.data=v=>{
   if(isA)v.append(el("div",{class:"paste mt",tabindex:"0"},el("h3",{text:"Receive collector data"}),el("p",{class:"hint",text:"After a platform's “Copy data” button, click here and press Ctrl+V."}),S.lastImport?el("p",{class:"muted",text:(S.lastImport.ok?"Last import saved ":"Last import failed ")+new Date(S.lastImport.at).toLocaleTimeString("en-CA")+(S.lastImport.ok?": "+Object.entries(S.lastImport.counts).map(([k,x])=>k+" "+x).join(" · "):": "+S.lastImport.error)}):null));
 };
 function mapper(body,p,fname,force){
-  const st={type:force||guessType(p.headers),merge:true,company:""};st.map=guessMap(st.type,p.headers);
+  const st={type:force||guessType(p.headers),merge:!/(inrico all devices|telus jasper sims|simplex sims|hologram sims)\.csv$/i.test(fname),company:""};st.map=guessMap(st.type,p.headers);
   const draw=()=>{const sp=SPEC[st.type];
     const ts=el("select",{class:"inp",onchange:e=>{st.type=e.target.value;st.map=guessMap(st.type,p.headers);draw()}},Object.entries(SPEC).map(([k,s])=>el("option",{value:k,selected:k===st.type},s.l)));
     const mode=el("select",{class:"inp",onchange:e=>{st.merge=e.target.value==="merge"}},el("option",{value:"merge",selected:st.merge},"Merge: update + add, keep the rest"),el("option",{value:"replace",selected:!st.merge},st.type==="inrico"?"Replace: this file becomes the full company list":"Replace: this file becomes the full "+PROV[st.type]+" list"));
