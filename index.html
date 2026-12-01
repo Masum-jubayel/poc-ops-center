@@ -3851,6 +3851,12 @@ const css=`
 .rv-k.rv-cc b{font-size:14.5px;font-family:var(--f-body);line-height:1.35;font-weight:600}
 .rv-cc a{color:var(--acc);text-decoration:none;text-transform:none;letter-spacing:0;font:inherit}
 .rv-cc a:hover{text-decoration:underline}
+.rv-grp{border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin:8px 0}
+.rv-grp>summary{list-style:none;cursor:pointer;padding:12px 14px;font-family:var(--f-hud);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg)}
+.rv-grp>summary::-webkit-details-marker{display:none}
+.rv-grp>summary b{color:var(--acc);font-family:var(--f-num)}
+.rv-grp[open]>summary{border-bottom:1px solid var(--line)}
+.rv-grp .rv-wrap{max-height:60vh;padding:0 6px 6px}
 .rv-h4{margin:16px 0 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 `;
 document.head.append(h('style',{id:'rv-css'},css));
@@ -3967,7 +3973,7 @@ function apply(){
   hookSvgMonths(v);
 }
 function applyPop(){document.querySelectorAll('.fmt-scrim .invpop').forEach(p=>{hookSvgMonths(p);if(!p.querySelector('.rv-hint')&&p.querySelector('svg')){p.querySelector('svg').closest('div').after(h('div',{class:'rv-note rv-hint'},'Click a bar to see that month’s contracts, or ',h('a',{href:'#',onclick:e=>{e.preventDefault();const k=popKey(p);if(k)openItem(k)}},'open every month for this product'),'.'))}})}
-let tm=0;const sched=()=>{if(tm)return;tm=setTimeout(()=>{tm=0;try{apply();applyPop()}catch(e){console.warn('rv',e)}try{applyContacts()}catch(e){console.warn('rv-c',e)}},150)};
+let tm=0;const sched=()=>{if(tm)return;tm=setTimeout(()=>{tm=0;try{apply();applyPop()}catch(e){console.warn('rv',e)}try{applyContacts()}catch(e){console.warn('rv-c',e)}try{applyLic()}catch(e){console.warn('rv-l',e)}},150)};
 new MutationObserver(sched).observe(document.body,{childList:true,subtree:true});
 addEventListener('hashchange',sched);
 /* warm the data in the background once someone opens Products */
@@ -4103,6 +4109,46 @@ function applyContacts(){
   if(v)v.querySelectorAll('table').forEach(t=>{const ths=[...t.querySelectorAll('thead th')];let ci=ths.findIndex(th=>/^(company|customer)\b/i.test(th.textContent.trim()));if(ci<0&&/^#fleet$/.test(hs)&&ths.length)ci=0;if(ci<0)return;
     t.querySelectorAll('tbody tr').forEach(tr=>{if(tr.dataset.rvc)return;const td=tr.children[ci];if(!td)return;tr.dataset.rvc='1';const c=findCustomer(td.textContent.trim());if(!c)return;const ln=contactLine(c);if(ln)td.append(h('div',{class:'rv-ct'},ln))})});
 }
+/* ---------- licences: last active → keep / check / pause ---------- */
+const LI={p:null,d:null,marks:{}};
+const OWNER='masum@expertmobile.ca';
+async function licAllowed(){const u=firebase.auth().currentUser;if(!u)return false;if((u.email||'').toLowerCase()===OWNER)return true;
+  try{const r=(await firebase.firestore().doc('access/roles').get()).data()||{};const me=(r.users||{})[u.uid]||{};return !me.disabled&&(me.role==='admin'||me.role==='manager')}catch(e){return false}}
+function licData(force){if(LI.d&&!force)return Promise.resolve(LI.d);if(LI.p&&!force)return LI.p;
+  LI.p=(async()=>{const db=firebase.firestore();let ex=[];try{ex=((await db.doc('settings/main').get()).data()||{}).excluded||[]}catch(e){}
+    try{const m=(await db.doc('inv/licmarks').get()).data();LI.marks=(m&&m.map)||{}}catch(e){LI.marks={}}
+    const s=await db.collection('companies').get();const now=Date.now();const rows=[];let newest='';
+    s.docs.forEach(doc=>{const c=doc.data();if(ex.includes(doc.id)||ex.includes(c.id))return;if((c.collectedAt||'')>newest)newest=c.collectedAt||'';
+      (c.devices||[]).forEach(x=>{const a=x&&x.__a?x.__a:x;if(!Array.isArray(a))return;const lic=String(a[8]||''),last=String(a[9]||''),flag=String(a[11]||'');
+        const lt=last?Date.parse(last):NaN;const days=a[1]?0:(isNaN(lt)?null:Math.floor((now-lt)/864e5));const licEnd=lic?Date.parse(lic):NaN;
+        const off=flag==='paused'||flag==='expired'||(!isNaN(licEnd)&&licEnd<now);
+        const g=off?'off':days===null?'never':days<=30?'keep':days<=60?'check':'pause';
+        rows.push({co:c.name||'',coId:doc.id,agent:c.agent||'',id:String(a[0]||''),name:String(a[2]||''),imei:String(a[3]||''),pkg:String(a[4]||''),sim:String(a[6]||'').replace(/\D/g,''),online:!!a[1],last:last.slice(0,10),days,lic:lic.slice(0,10),flag,g})})});
+    LI.d={rows,newest};return LI.d})().catch(e=>{LI.p=null;throw e});return LI.p}
+const LG=[['pause','3 · Not used for more than 60 days — pause','var(--bad)'],['check','2 · Last used 31–60 days ago — check','var(--warn)'],['keep','1 · Used in the last 30 days — keep','var(--ok)'],['never','4 · Never online','var(--muted)'],['off','5 · Already paused or expired','var(--muted)']];
+function licCard(){const card=h('div',{class:'card mt','data-rv':'lic'});card.append(h('h3',null,'Last active — which licences to keep, check or pause'));const body=h('div',null,h('div',{class:'rv-note'},'Loading devices…'));card.append(body);
+  licData().then(D=>draw(D)).catch(e=>body.replaceChildren(h('div',{class:'rv-note',style:'color:var(--bad)'},'Could not load: '+(e.message||e))));
+  function draw(D){const q=h('input',{class:'rv-in',type:'search',placeholder:'Search company, device, IMEI or SIM…'});const wrap=h('div');
+    const sel=new Set();const bar=h('div',{class:'rv-note',style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'});
+    const mark=async(val)=>{if(!sel.size)return;const u=firebase.auth().currentUser;const by=u?(u.email||'').split('@')[0]:'';const at=new Date().toISOString();
+      sel.forEach(id=>{if(val)LI.marks[id]={s:val,by,at};else delete LI.marks[id]});try{await firebase.firestore().doc('inv/licmarks').set({map:LI.marks,at})}catch(e){toastMsg('Could not save: '+(e.code||e.message));return}
+      toastMsg(sel.size+' device'+(sel.size===1?'':'s')+' '+(val==='paused'?'marked as paused':val==='topause'?'marked to pause':'cleared'));sel.clear();render()};
+    const dl=async()=>{try{const X=await loadSheetJS();const out=D.rows.filter(r=>r.g!=='off').sort((a,b)=>(b.days??1e9)-(a.days??1e9)).map(r=>({Group:LG.find(g=>g[0]===r.g)[1],Company:r.co,Agent:r.agent,Device:r.name,'Device ID':r.id,IMEI:r.imei,SIM:r.sim,'Online now':r.online?'Yes':'No','Last online':r.last,'Days since last online':r.days??'',Package:r.pkg,'Licence end':r.lic,Mark:({topause:'To pause',paused:'Paused'}[(LI.marks[r.id]||{}).s]||'')}));
+      const ws=X.utils.json_to_sheet(out);ws['!cols']=[{wch:44},{wch:30},{wch:16},{wch:24},{wch:12},{wch:17},{wch:21},{wch:10},{wch:12},{wch:10},{wch:20},{wch:12},{wch:10}];ws['!autofilter']={ref:ws['!ref']};const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Licence last active');
+      X.writeFile(wb,new Date().toISOString().slice(0,10)+' Licence last active.xlsx')}catch(e){toastMsg('Download failed: '+(e.message||e))}};
+    const render=()=>{const s=q.value.trim().toLowerCase();bar.replaceChildren(h('b',null,sel.size+' selected'),h('button',{class:'btn',onclick:()=>mark('topause'),disabled:!sel.size||null},'Mark to pause'),h('button',{class:'btn',onclick:()=>mark('paused'),disabled:!sel.size||null},'Mark as paused in Inrico'),h('button',{class:'btn',onclick:()=>mark(null),disabled:!sel.size||null},'Clear mark'),h('button',{class:'btn',onclick:dl},'Download Excel'));
+      wrap.replaceChildren(...LG.map(([g,label,col])=>{let rs=D.rows.filter(r=>r.g===g&&(!s||(r.co+' '+r.name+' '+r.imei+' '+r.sim+' '+r.agent).toLowerCase().includes(s)));rs.sort((a,b)=>(b.days??-1)-(a.days??-1)||a.co.localeCompare(b.co));
+        const det=h('details',{class:'rv-grp'},h('summary',null,h('span',{style:'color:'+col},'▸ '),label,h('b',{style:'float:right'},num(rs.length))));
+        det.addEventListener('toggle',()=>{if(!det.open||det.dataset.done)return;det.dataset.done='1';const all=h('input',{type:'checkbox',title:'Select all in this group',onclick:e=>{e.stopPropagation();rs.forEach(r=>e.target.checked?sel.add(r.id):sel.delete(r.id));render()}});
+          det.append(table([{l:g==='off'?'':'✓',f:r=>g==='off'?'':h('input',{type:'checkbox',checked:sel.has(r.id)||null,onclick:e=>{e.stopPropagation();e.target.checked?sel.add(r.id):sel.delete(r.id);bar.firstChild.textContent=sel.size+' selected'}})},{l:'Company',f:r=>r.co},{l:'Device',f:r=>r.name},{l:'IMEI',f:r=>r.imei},{l:'Last online',f:r=>r.online?'Online now':(r.last||'Never')},{l:'Days',n:1,f:r=>r.days==null?'—':num(r.days)},{l:'Licence end',f:r=>r.lic||'—'},{l:'Status',f:r=>g==='off'?(r.flag||'ended'):({topause:'To pause',paused:'Paused in Inrico'}[(LI.marks[r.id]||{}).s]||'')}],rs.slice(0,1500)));
+          if(g!=='off'){const th=det.querySelector('thead th');if(th){th.textContent='';th.append(all)}}});
+        if(s&&rs.length&&rs.length<200){det.open=true;det.dispatchEvent(new Event('toggle'))}return det}))};
+    q.addEventListener('input',()=>render());
+    const cnt=g=>D.rows.filter(r=>r.g===g).length;
+    body.replaceChildren(h('div',{class:'rv-note',style:'margin:0 0 8px'},'Last online comes from the Inrico data uploaded '+(D.newest?D.newest.slice(0,10):'')+'. Devices online now count as used today. '+num(cnt('pause'))+' active licences have not been used for more than 60 days. Tick devices and mark them, then pause them in Inrico (Licence Management → Pause User), or download the list.'),bar,q,wrap);render()}
+  return card}
+function applyLic(){if(!/^#licences/.test(location.hash||''))return;const v=document.querySelector('#main .view');if(!v||v.querySelector('[data-rv="lic"]')||LI.busy||LI.ok===false)return;
+  LI.busy=true;(LI.ok?Promise.resolve(true):licAllowed()).then(ok=>{LI.busy=false;LI.ok=ok;const v2=document.querySelector('#main .view');if(!ok||!v2||v2.querySelector('[data-rv="lic"]')||!/^#licences/.test(location.hash||''))return;v2.append(licCard())}).catch(()=>{LI.busy=false})}
 function toastMsg(t){const d=h('div',{style:'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99;background:var(--panel2);border:1px solid var(--acc);color:var(--fg);padding:10px 16px;border-radius:10px;font-size:13px'},t);document.body.append(d);setTimeout(()=>d.remove(),2500)}
 function pick(company,done){const {pop,close}=modal();pop.append(h('h3',null,'Which Point of Rental customer is '+(company||'this')+'?'));
   const q=h('input',{class:'rv-in',type:'search',placeholder:'Search name, number, phone or email…',value:company||''});const box=h('div');pop.append(q,box);
