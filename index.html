@@ -4112,7 +4112,7 @@ function applyContacts(){
 /* ---------- licences: last active → keep / check / pause ---------- */
 const LI={p:null,d:null,marks:{}};
 const OWNER='masum@expertmobile.ca';
-async function licAllowed(){const u=firebase.auth().currentUser;if(!u)return false;if((u.email||'').toLowerCase()===OWNER)return true;
+async function licAllowed(){const u=firebase.auth().currentUser;if(!u)return null;if((u.email||'').toLowerCase()===OWNER)return true;
   try{const r=(await firebase.firestore().doc('access/roles').get()).data()||{};const me=(r.users||{})[u.uid]||{};return !me.disabled&&(me.role==='admin'||me.role==='manager')}catch(e){return false}}
 function licData(force){if(LI.d&&!force)return Promise.resolve(LI.d);if(LI.p&&!force)return LI.p;
   LI.p=(async()=>{const db=firebase.firestore();let ex=[];try{ex=((await db.doc('settings/main').get()).data()||{}).excluded||[]}catch(e){}
@@ -4148,7 +4148,7 @@ function licCard(){const card=h('div',{class:'card mt','data-rv':'lic'});card.ap
     body.replaceChildren(h('div',{class:'rv-note',style:'margin:0 0 8px'},'Last online comes from the Inrico data uploaded '+(D.newest?D.newest.slice(0,10):'')+'. Devices online now count as used today. '+num(cnt('pause'))+' active licences have not been used for more than 60 days. Tick devices and mark them, then pause them in Inrico (Licence Management → Pause User), or download the list.'),bar,q,wrap);render()}
   return card}
 function applyLic(){if(!/^#licences/.test(location.hash||''))return;const v=document.querySelector('#main .view');if(!v||v.querySelector('[data-rv="lic"]')||LI.busy||LI.ok===false)return;
-  LI.busy=true;(LI.ok?Promise.resolve(true):licAllowed()).then(ok=>{LI.busy=false;LI.ok=ok;const v2=document.querySelector('#main .view');if(!ok||!v2||v2.querySelector('[data-rv="lic"]')||!/^#licences/.test(location.hash||''))return;v2.append(licCard())}).catch(()=>{LI.busy=false})}
+  LI.busy=true;(LI.ok?Promise.resolve(true):licAllowed()).then(ok=>{LI.busy=false;if(ok!==null)LI.ok=ok;const v2=document.querySelector('#main .view');if(!ok||!v2||v2.querySelector('[data-rv="lic"]')||!/^#licences/.test(location.hash||''))return;v2.append(licCard())}).catch(()=>{LI.busy=false})}
 function toastMsg(t){const d=h('div',{style:'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99;background:var(--panel2);border:1px solid var(--acc);color:var(--fg);padding:10px 16px;border-radius:10px;font-size:13px'},t);document.body.append(d);setTimeout(()=>d.remove(),2500)}
 function pick(company,done){const {pop,close}=modal();pop.append(h('h3',null,'Which Point of Rental customer is '+(company||'this')+'?'));
   const q=h('input',{class:'rv-in',type:'search',placeholder:'Search name, number, phone or email…',value:company||''});const box=h('div');pop.append(q,box);
