@@ -4023,7 +4023,7 @@ function orBillingView(v,list,shown,rerender){
     el("p",{class:"hint",text:"Files: "+[OR.por.files.lines,OR.por.files.contracts,OR.por.files.items].join(" · ")})))}
 
 function orContactsView(v,list,shown,rerender){
-  orContactsBlock(v,rerender,false,shown);
+  orContactsBlock(v,rerender,false,list);
   /* upload Rik's list */
   const meta=OR.con&&OR.con.meta;const fi=el("input",{type:"file",accept:".xlsx,.xls,.csv",hidden:true,onchange:async e=>{const f=e.target.files[0];if(!f)return;try{st.textContent="Reading "+f.name+"…";const rows=await orParseContacts(f);st.textContent="Saving "+rows.length+" contact rows…";await orSaveContacts(rows,f.name);OR._list=null;toast(rows.length+" contact rows saved");rerender()}catch(x){st.textContent=x.message||String(x)}}});
   const st=el("span",{class:"hint",text:meta?`Contact list: ${meta.file} · ${fmt(meta.count)} rows · ${new Date(meta.at).toLocaleDateString("en-CA")}${meta.by?" · "+meta.by:""}`:"No contact list uploaded yet."});
@@ -4118,25 +4118,27 @@ const orMailLog=()=>OR.mail||{};
 async function orLoadMail(){if(OR.mailP)return OR.mailP;OR.mailP=S.db.doc("outreach/mailLog").get().then(d=>{OR.mail=(d.exists&&d.data().log)||{}}).catch(()=>{OR.mail={}});return OR.mailP}
 async function orMark(r,status){const log=Object.assign({},orMailLog());log[r.fmKey]={status,at:new Date().toISOString(),by:(S.me&&S.me.name)||"",to:r.emails.join(", ")};
   try{await S.db.doc("outreach/mailLog").set({log});OR.mail=log}catch(e){toast(e&&e.code==="permission-denied"?"Only admins can mark emails as sent.":"Not saved: "+((e&&e.message)||e))}}
-function orEmailView(v,list,shown,rerender){
+function orEmailView(v,list,shown,rerender){shown=list;/* always every company here — the tab-1 filter does not apply */
   if(!OR.mail&&!OR.mailP)orLoadMail().then(()=>{if(S.view==="outreach")rerender()});
   const L=orMailLog();const st=r=>(L[r.fmKey]||{}).status||"";const f=OR.mf||(OR.mf="ready");
-  const ready=shown.filter(r=>r.emails.length&&(r.dev.n||r.sim.n)&&!r.internal),noMail=shown.filter(r=>!r.emails.length&&(r.dev.n||r.sim.n)&&!r.internal),sent=ready.filter(r=>st(r)==="sent"),todo=ready.filter(r=>st(r)!=="sent");
+  const ours=shown.filter(r=>r.internal),cust=shown.filter(r=>!r.internal);const withMail=cust.filter(r=>r.emails.length);
+  const sent=shown.filter(r=>st(r)==="sent"),todo=withMail.filter(r=>st(r)!=="sent"),noMail=cust.filter(r=>!r.emails.length);
+  v.append(el("p",{class:"hint",text:"All "+fmt(shown.length)+" companies: "+fmt(todo.length)+" ready + "+fmt(withMail.length-todo.length)+" sent + "+fmt(noMail.length)+" without an email + "+fmt(ours.length)+" our own accounts. Companies with no devices or SIMs are included (their Excel is empty)."}));
   v.append(el("div",{class:"kpis"},
-    kpi({label:"Ready to email",value:todo.length,ic:"outreach",cls:f==="ready"?"solid":"",note:"have an email and devices or SIMs",onClick:()=>{OR.mf="ready";rerender()}}),
+    kpi({label:"Ready to email",value:todo.length,ic:"outreach",cls:f==="ready"?"solid":"",note:"customers with an email address",onClick:()=>{OR.mf="ready";rerender()}}),
     kpi({label:"Sent",value:sent.length,ic:"check",cls:f==="sent"?"solid":"",note:"marked as sent",onClick:()=>{OR.mf="sent";rerender()}}),
-    kpi({label:"No email address",value:noMail.length,ic:"alerts",cls:f==="nomail"?"solid":noMail.length?"orange":"",note:"add one in Contacts master",onClick:()=>{OR.mf="nomail";rerender()}}),
-    kpi({label:"Our accounts skipped",value:shown.filter(r=>r.internal).length,ic:"companies",note:"internal accounts get no email"})));
+    kpi({label:"No email address",value:noMail.length,ic:"alerts",cls:f==="nomail"?"solid":noMail.length?"orange":"",note:"click a company to add one",onClick:()=>{OR.mf="nomail";rerender()}}),
+    kpi({label:"Our accounts",value:ours.length,ic:"companies",cls:f==="ours"?"solid":"",note:"internal accounts · not in Ready · click to see them",onClick:()=>{OR.mf="ours";rerender()}})));
   const tpl=orMailTpl();const canTpl=S.role==="admin";
   const subj=el("input",{class:"inp",style:"width:100%",value:tpl.subject,disabled:!canTpl||null}),body=el("textarea",{class:"inp",rows:12,style:"width:100%;font:13px/1.45 var(--f-body,system-ui)",disabled:!canTpl||null});body.value=tpl.body;
   v.append(el("details",{class:"card mt"},el("summary",{},el("b",{text:"Email template"}),el("span",{class:"hint",text:" — used for every company; placeholders: {company} {contact} {devices} {active} {paused} {expired} {soon} {sims} {simsActive} {old} {por} {sender}"})),
     el("label",{style:"display:block;margin-top:8px"},"Subject",subj),el("label",{style:"display:block;margin-top:8px"},"Message",body),
     canTpl?el("div",{class:"filters mt"},el("button",{class:"btn pri",onclick:async()=>{await S.db.doc("settings/main").set({outreach:Object.assign({},settings().outreach||{},{mail:{subject:subj.value,body:body.value}})},{merge:true});toast("Template saved")}},"Save template"),el("button",{class:"btn",onclick:async()=>{await S.db.doc("settings/main").set({outreach:Object.assign({},settings().outreach||{},{mail:null})},{merge:true});toast("Template reset");rerender()}},"Reset to default")):el("p",{class:"hint",text:"Admins can change the template."})));
-  const rows=f==="sent"?sent:f==="nomail"?noMail:todo;
-  v.append(el("div",{class:"card mt"},el("p",{class:"hint",text:f==="nomail"?"These companies have devices or SIMs but no email address. Click one to add contacts.":"Click a company to preview its email and Excel file, check it, then open it in Outlook and press Send."}),
+  const rows=f==="sent"?sent:f==="nomail"?noMail:f==="ours"?ours:todo;
+  v.append(el("div",{class:"card mt"},el("p",{class:"hint",text:f==="nomail"?"These companies have no email address. Click one to add contacts.":f==="ours"?"Our own Expert / Inrico accounts. Click one with an email to preview, or without to add contacts.":"Click a company to preview its email and Excel file, check it, then open it in Outlook and press Send."}),
     table([{l:"Company",v:r=>r.name,f:r=>el("b",{text:r.name})},{l:"To",v:r=>r.emails.join(", "),f:r=>r.emails.length?r.emails.join(", "):el("span",{class:"pill p-bad",text:"no email"})},{l:"Devices",num:true,v:r=>r.dev.n},{l:"Active",num:true,v:r=>r.dev.active},{l:"SIMs",num:true,v:r=>r.sim.n},
       {l:"Status",v:r=>st(r),f:r=>{const x=L[r.fmKey];return x?el("span",{class:"pill "+(x.status==="sent"?"p-ok":"p-acc"),title:(x.by||"")+" "+(x.at||"").slice(0,16).replace("T"," "),text:x.status+" "+(x.at||"").slice(0,10)}):el("span",{class:"or-z",text:"—"})}}],
-      rows,{onRow:r=>f==="nomail"?orEditContacts(r,rerender):orMailPreview(r,rows,rerender),sort:2,dir:-1,limit:600})));}
+      rows,{onRow:r=>r.emails.length?orMailPreview(r,rows,rerender):orEditContacts(r,rerender),sort:2,dir:-1,limit:600})));}
 async function orMailPreview(r,rows,rerender){const host=$("#drawerHost");host.textContent="";document.body.style.overflow="hidden";
   const tpl=orMailTpl();const to=el("input",{class:"inp",style:"width:100%",value:r.emails.join(", ")}),cc=el("input",{class:"inp",style:"width:100%",placeholder:"optional"}),subj=el("input",{class:"inp",style:"width:100%",value:orFill(tpl.subject,r)}),body=el("textarea",{class:"inp",rows:16,style:"width:100%;font:13px/1.45 var(--f-body,system-ui)"});body.value=orFill(tpl.body,r);
   const stat=el("span",{class:"hint"});let file=null;const fname=orFileName(r);
