@@ -573,6 +573,29 @@ table.ptab input:focus{border-color:var(--acc);outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .utilbar{display:inline-flex;align-items:center;gap:6px}.utilbar i{display:block;width:54px;height:6px;border-radius:4px;background:var(--line);overflow:hidden}.utilbar u{display:block;height:100%;background:var(--acc);text-decoration:none}.utilbar b{font:600 12px var(--f-num);min-width:34px;text-align:right}
 .cnote{margin:0;padding-left:18px;line-height:1.6}.cnote li{margin:6px 0}
+/* v30 customer outreach */
+.or-n{all:unset;cursor:pointer;font:700 13px var(--f-mono,monospace);padding:2px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--fg)}
+.or-n:hover,.or-n:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
+.or-n.ok{color:var(--ok)}.or-n.warn{color:var(--warn)}.or-n.bad{color:var(--bad)}
+.or-z{color:var(--muted);opacity:.6;font-size:12px}
+.or-tbl{overflow:auto}
+.or-tbl table th:nth-child(n+2):nth-child(-n+11){background:rgba(var(--acc-rgb),.07)}
+.or-tbl table th:nth-child(n+12){background:rgba(var(--acc-rgb),.14)}
+.or-legend{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.or-gh{font:700 11px var(--f-lab);letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:6px;background:rgba(var(--acc-rgb),.07)}
+.or-gh.sim{background:rgba(var(--acc-rgb),.14)}
+.drawer.or-drawer{width:min(1220px,100vw)}
+.or-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+@media (max-width:1000px){.or-3{grid-template-columns:1fr}}
+.or-3 h3{margin:0 0 8px}.or-3 h4{margin:12px 0 4px;font:700 11px var(--f-lab);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.or-kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.or-kv>span{color:var(--muted)}.or-kv>b{text-align:right;font-weight:600}
+.or-lines{display:grid;gap:4px;font-size:12px;max-height:260px;overflow:auto}
+.or-lines>div{display:grid;grid-template-columns:70px 1fr 50px 80px 80px;gap:6px;padding:3px 0;border-bottom:1px solid var(--line)}
+.or-people{display:grid;gap:8px}
+.or-person{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:13px}
+.or-person .pill{align-self:flex-start;margin-top:4px}
+.or-g4 .kpi{cursor:pointer}
 </style>
 <div class="app">
   <nav class="rail" id="rail" aria-label="Sections"></nav>
@@ -1100,7 +1123,7 @@ const DR={
 };
 
 /* ================= rail / router / header ================= */
-const NAV=[["overview","Overview"],["matching","Matching"],["status","Active / Off"],["licences","Licences"],["alerts","Alerts"],["companies","Companies"],["devices","Devices"],["sims","SIMs"],["compare","Compare"],["products","Products"],["users","Users"],["admin","Admin"],["data","Data hub"],["help","Help & guides"]];
+const NAV=[["overview","Overview"],["matching","Matching"],["status","Active / Off"],["licences","Licences"],["alerts","Alerts"],["companies","Companies"],["outreach","Outreach"],["devices","Devices"],["sims","SIMs"],["compare","Compare"],["products","Products"],["users","Users"],["admin","Admin"],["data","Data hub"],["help","Help & guides"]];
 function buildRail(){const r=$("#rail");const cur=S.view;r.replaceChildren(el("div",{class:"brand"}));paintLogo();
   for(const [k,l] of NAV){if((k==="users"||k==="admin")&&S.role!=="admin")continue;if(k==="products"&&!invOK())continue;const a=el("a",{href:"#"+k,class:cur===k||(k==="companies"&&cur==="company")?"on":"","aria-label":l},icon(k),l);
     if((k==="data"||k==="products")&&invOK()){const n=dueList().filter(x=>x.area===k).length;if(n)a.append(el("span",{class:"badge",title:n+" weekly upload(s) still needed",text:n}))}
@@ -3741,6 +3764,259 @@ VIEWS.help=v=>{const isA=S.role==="admin";
     catch(e){host.replaceChildren(el("p",{class:"diff",text:"Could not load guides: "+(e.message||e)+(/permission/i.test(String(e.message||e))?" — publish the latest firestore.rules.":"")}))}};
   load()};
 document.head.append(el("style",{text:".guides .guide{display:flex;flex-direction:column;gap:6px}.guide .gi{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc)}.guide .gi svg{width:18px;height:18px}.guide.draft{border-style:dashed;opacity:.85}"}));
+
+/* ================= v30 Customer outreach (phase 1 usage · phase 2 POR billing · phase 3 contacts) ================= */
+IC.outreach='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>';
+const OR={tab:"usage",q:"",grp:"all",kind:"all",con:null,conP:null,cust:null,custP:null,por:null,porP:null,porErr:null,sort:null};
+const OR_TABS=[["usage","1 · Devices & SIMs"],["billing","2 · Billing (POR)"],["contacts","3 · Contacts master"]];
+const orDay=86400000;
+const orDays=d=>d?Math.floor((Date.now()-d)/orDay):null;
+const orBucket=n=>n==null?"never":n<=30?"d30":n<=60?"d60":n<=90?"d90":"old";
+const OR_B=[["d30","0–30 days"],["d60","31–60 days"],["d90","61–90 days"],["old","90+ days"],["never","Never / no date"]];
+const orKey=s=>String(s||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9 ]+/g," ").replace(/\b(the|inc|incorporated|ltd|limited|corp|corporation|co|company|llc|lp|ltee|enr)\b/g," ").replace(/\s+/g," ").trim();
+const orCn=v=>String(v==null?"":v).trim().replace(/\.0+$/,"").replace(/^0+(?=\d)/,"");
+const orPhone=p=>{const d=String(p||"").replace(/\D/g,"");if(d.length<7||/^0+$/.test(d))return "";const x=d.length===11&&d[0]==="1"?d.slice(1):d;return x.length===10?`(${x.slice(0,3)}) ${x.slice(3,6)}-${x.slice(6)}`:String(p).trim()};
+const orMail=e=>String(e||"").split(/[;,\s]+/).map(x=>x.trim().replace(/^mailto:/i,"")).filter(x=>/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x));
+const orMoney=n=>n==null||isNaN(n)?"—":(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-CA",{minimumFractionDigits:2,maximumFractionDigits:2});
+const orIso=d=>d?new Date(d).toISOString().slice(0,10):"";
+const orCanEdit=()=>S.role==="admin"||S.role==="manager";
+
+/* ---------- stored data: contact list (uploaded Excel) ---------- */
+async function orChunksGet(meta,prefix){const out=[];for(let i=0;i<((meta&&meta.parts)||0);i++){const d=await S.db.doc(prefix+i).get();const x=d.exists?d.data():null;if(x&&x.rows)out.push(...JSON.parse(x.rows))}return out}
+function orContacts(force){if(OR.con&&!force)return Promise.resolve(OR.con);if(OR.conP&&!force)return OR.conP;
+  OR.conP=(async()=>{const m=await S.db.doc("outreach/contactsMeta").get();const meta=m.exists?m.data():null;const rows=meta?await orChunksGet(meta,"outreach/contacts"):[];OR.con={meta,rows};return OR.con})().catch(e=>{OR.conP=null;throw e});return OR.conP}
+async function orSaveContacts(rows,file){const CH=700,parts=Math.ceil(rows.length/CH)||0;const old=(OR.con&&OR.con.meta&&OR.con.meta.parts)||0;
+  for(let i=0;i<parts;i++)await S.db.doc("outreach/contacts"+i).set({rows:JSON.stringify(rows.slice(i*CH,(i+1)*CH))});
+  for(let i=parts;i<old;i++)await S.db.doc("outreach/contacts"+i).delete().catch(()=>{});
+  const meta={at:new Date().toISOString(),by:(S.me&&S.me.name)||"",file,parts,count:rows.length};await S.db.doc("outreach/contactsMeta").set(meta);OR.con={meta,rows};
+  if(typeof footprint==="function")footprint("outreach","upload","Contact list uploaded",file,rows.length,"")}
+/* read Rik's outreach workbook (or any contact sheet with Company / Contact / Phone / Email headings) */
+async function orParseContacts(file){const X=await loadXLSX();const wb=X.read(await file.arrayBuffer(),{type:"array",cellDates:true});const out=[];
+  for(const sn of wb.SheetNames){if(/how to use|excluded|our accounts/i.test(sn))continue;const g=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:""});
+    let hi=-1;for(let i=0;i<Math.min(g.length,12);i++){const r=g[i].map(x=>String(x).trim().toLowerCase());if(r.some(x=>/^(company|customer|account)( name)?$/.test(x))&&r.some(x=>/phone|email|contact/.test(x))){hi=i;break}}if(hi<0)continue;
+    const H=g[hi].map(x=>String(x).trim().toLowerCase());const f=(...re)=>{for(const r of re){const i=H.findIndex(x=>r.test(x));if(i>=0)return i}return -1};
+    const c={co:f(/^(company|customer|account)( name)?$/),name:f(/^contact( name| person)?$/,/contact/),role:f(/role|position|title/),phone:f(/^phone|mobile|cell|tel/),email:f(/e-?mail/),addr:f(/address|location/),por:f(/^por\s*#?$/,/por (no|num|#)/,/cust.*(no|#|num)/),prim:f(/primary/),prio:f(/priority/),src:f(/source/),dev:f(/iconvnet devices|devices/),sims:f(/active sims|sims/),notes:f(/^notes$/),status:f(/outreach status/),under:f(/their customers/)};
+    const kind=/dealer/i.test(sn)?"dealer":"customer";const v=(r,i)=>i>=0?String(r[i]==null?"":r[i]).trim():"";let last="";
+    for(const r of g.slice(hi+1)){const co=v(r,c.co)||"";if(!co&&!v(r,c.name)&&!v(r,c.phone)&&!v(r,c.email))continue;const company=co||last;last=company;if(!company)continue;
+      out.push({co:company,kind,sheet:sn,primary:/primary|yes|true|^y$/i.test(v(r,c.prim)),name:/^main office/i.test(v(r,c.name))?"":v(r,c.name),office:/^main office/i.test(v(r,c.name)),role:v(r,c.role),phone:v(r,c.phone),email:v(r,c.email),addr:v(r,c.addr),por:orCn(v(r,c.por)),prio:v(r,c.prio),src:v(r,c.src),notes:v(r,c.notes),status:v(r,c.status),under:v(r,c.under)})}}
+  if(!out.length)throw new Error("No contact rows found. The sheet needs a Company column and a Phone, Email or Contact column.");return out}
+
+/* ---------- Point of Rental customer list (already uploaded in Products → Files) ---------- */
+function orCust(force){if(OR.cust&&!force)return Promise.resolve(OR.cust);if(OR.custP&&!force)return OR.custP;
+  OR.custP=(async()=>{const m=await S.db.doc("inv/custmeta").get();const meta=m.exists?m.data():null;const list=meta?await orChunksGet(meta,"inv/cust"):[];let links={};try{const l=await S.db.doc("inv/custlinks").get();links=(l.exists&&l.data().map)||{}}catch(e){}
+    const byNum=new Map(),byName=new Map();for(const c of list){c.n=orCn(c.n);byNum.set(c.n,c);const k=orKey(c.name);if(k&&!byName.has(k))byName.set(k,c)}OR.cust={meta,list,byNum,byName,links};return OR.cust})().catch(e=>{OR.custP=null;OR.cust={meta:null,list:[],byNum:new Map(),byName:new Map(),links:{}};return OR.cust});return OR.custP}
+function orFindCust(name){const C=OR.cust;if(!C||!C.list.length||!name)return null;const k=orKey(name);if(!k)return null;const ln=C.links[k]||C.links[String(name).toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()];if(ln&&C.byNum.get(orCn(ln)))return C.byNum.get(orCn(ln));if(C.byName.has(k))return C.byName.get(k);
+  const tk=new Set(k.split(" ").filter(w=>w.length>1));if(!tk.size)return null;let best=null,bs=0;
+  for(const c of C.list){const n=orKey(c.name);if(!n)continue;if(n.startsWith(k+" ")||k.startsWith(n+" ")){if(.9>bs){bs=.9;best=c}continue}const t2=new Set(n.split(" ").filter(w=>w.length>1));let i=0;tk.forEach(w=>{if(t2.has(w))i++});const sc=i/(tk.size+t2.size-i);if(sc>bs){bs=sc;best=c}}return bs>=.75?best:null}
+
+/* ---------- Point of Rental contracts / invoices (raw files from Products → Files) ---------- */
+const OR_SUB_DEF={lic:"subscription|licen[cs]e|iconvnet|hytalk",sim:"\\d+\\s*(mb|gb)\\b.*data|data\\s*plan|airtime|\\bsim\\s*card",excl:"radio|portable|speaker|microphone|antenna|booster|charger|holster|earpiece|galaxy|iphone|fold|bodycam|gateway|bridge|setup|rental poc"};
+const orRules=()=>Object.assign({},OR_SUB_DEF,(settings().outreach||{}).rules||{});
+async function orFile(f){let b="";for(let i=0;i<(f.chunks||1);i++){const s=await S.db.doc("invchunks/"+f.id+"_"+i).get();b+=((s.exists&&s.data())||{}).d||""}const bin=Uint8Array.from(atob(b),c=>c.charCodeAt(0));if(!f.gz)return new TextDecoder().decode(bin);return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text()}
+function orCSV(t){const rows=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"){row.push(f.replace(/\r$/,""));rows.push(row);row=[];f=""}else f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows}
+const orPD=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s||"").trim());if(m)return m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0");const m2=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||"").trim());return m2?m2[0]:""};
+function orPor(force){if(OR.por&&!force)return Promise.resolve(OR.por);if(OR.porP&&!force)return OR.porP;
+  OR.porP=(async()=>{const fs=await S.db.collection("invfiles").get();const files=fs.docs.map(d=>Object.assign({id:d.id},d.data()));let up={};try{const u=await S.db.doc("inv/uploads").get();up=(u.exists&&u.data())||{}}catch(e){}
+    const pick=(slot,word)=>{const nm=up[slot]&&up[slot].file;let c=files.filter(f=>nm&&f.name===nm);if(!c.length)c=files.filter(f=>(f.name||"").toLowerCase().includes(word));c.sort((a,b)=>a.id<b.id?1:-1);return c[0]};
+    const fL=pick("lines","sales lines"),fC=pick("contracts","contracts"),fM=pick("items","item master");
+    if(!fL||!fC||!fM)throw new Error("Upload the Point of Rental sales lines, contracts and item master files first (Products → Files).");
+    const [tL,tC,tM]=await Promise.all([orFile(fL),orFile(fC),orFile(fM)]);const L=orCSV(tL),C=orCSV(tC),Mi=orCSV(tM);
+    const mh=Mi[0],iN=mh.indexOf("NUM"),iK=mh.indexOf("KEY"),iNm=mh.indexOf("Name");const items=new Map();
+    for(const r of Mi.slice(1)){const n=String(r[iN]||"").trim();if(n)items.set(n,{num:n,key:String(r[iK]||"").trim(),name:String(r[iNm]||"").trim()})}
+    const ch=C[0],ix=k=>ch.indexOf(k);const cI=ix("CNTR"),cD=ix("DATE"),cCl=ix("CLDT"),cCu=ix("CUSN"),cSt=ix("STAT");const cons=new Map();
+    for(const r of C.slice(1)){const id=String(r[cI]||"").trim();if(!id)continue;cons.set(id,{id,open:orPD(r[cD]),close:orPD(r[cCl]),st:String(r[cSt]||"").trim().toUpperCase(),cus:orCn(r[cCu])})}
+    const lh=L[0],lC=lh.indexOf("CNTR"),lI=lh.indexOf("ITEM"),lQ=lh.indexOf("QTY"),lT=lh.indexOf("TXTY"),lP=lh.indexOf("PRIC"),lD=lh.indexOf("DDT");const lines=[];
+    for(const r of L.slice(1)){const c=cons.get(String(r[lC]||"").trim());if(!c)continue;const it=items.get(String(r[lI]||"").trim())||{num:String(r[lI]||"").trim(),key:"",name:String(r[lI]||"").trim()};
+      lines.push({c,it,q:+(r[lQ]||0)||0,p:+(r[lP]||0)||0,t:String(r[lT]||"").trim().toUpperCase(),d:c.close||c.open,due:lD>=0?orPD(r[lD]):""})}
+    OR.por={lines,items,cons,files:{lines:fL.name,contracts:fC.name,items:fM.name,at:fL.at||fL.uploaded||""}};OR._bill=null;return OR.por})().catch(e=>{OR.porP=null;OR.porErr=e.message||String(e);throw e});return OR.porP}
+/* classify each item and roll subscription lines up per POR customer */
+function orBilling(){if(OR._bill)return OR._bill;const P=OR.por;if(!P)return null;const R=orRules();let rl,rs,rx;try{rl=new RegExp(R.lic,"i");rs=new RegExp(R.sim,"i");rx=R.excl?new RegExp(R.excl,"i"):null}catch(e){rl=new RegExp(OR_SUB_DEF.lic,"i");rs=new RegExp(OR_SUB_DEF.sim,"i");rx=new RegExp(OR_SUB_DEF.excl,"i")}
+  const pick=(settings().outreach||{}).items||{};/* manual override: item num → lic | sim | other | no */
+  const cls=it=>{if(pick[it.num])return pick[it.num];const t=it.name+" "+it.key;if(rx&&rx.test(t))return "no";if(rl.test(t))return "lic";if(rs.test(t))return "sim";return "no"};
+  const icls=new Map();for(const it of P.items.values())icls.set(it.num,cls(it));
+  const today=new Date().toISOString().slice(0,10);const lastDays=+((settings().outreach||{}).days)||45;const since=new Date(Date.now()-lastDays*orDay).toISOString().slice(0,10);const yr=new Date(Date.now()-365*orDay).toISOString().slice(0,10);
+  const per=new Map();const get=n=>{let x=per.get(n);if(!x){x={n,lic:0,sim:0,other:0,amt:0,licAmt:0,simAmt:0,y12:0,last:"",lines:[],recent:[],items:new Map(),open:0};per.set(n,x)}return x};
+  const subItems=new Map();
+  for(const l of P.lines){const k=icls.get(l.it.num)||cls(l.it);if(k==="no")continue;const x=get(l.c.cus);x.lines.push(l);if(!subItems.has(l.it.num))subItems.set(l.it.num,{it:l.it,k,n:0,cus:new Set(),amt:0});const si=subItems.get(l.it.num);si.n++;si.cus.add(l.c.cus);si.amt+=l.p;
+  }
+  for(const x of per.values()){
+    /* Point of Rental bills subscriptions as cycle rental contracts (103905, 103905A, B…): each month's cycle closes and a new OPEN contract carries the current charge.
+       Current = lines on open contracts (STAT O…) + subscription items sold on an invoice in the last N days (dealer items D_…). Quotes (Q) and reservations (R) are skipped. */
+    const cur=x.lines.filter(l=>/^O/.test(l.c.st)||(/^S/.test(l.t)&&l.d&&l.d>=since&&!/^[QR]/.test(l.c.st)));
+    for(const l of cur){const k=icls.get(l.it.num)||"other";x.recent.push(l);if(k==="lic"){x.lic+=l.q;x.licAmt+=l.p}else if(k==="sim"){x.sim+=l.q;x.simAmt+=l.p}else x.other+=l.q;x.amt+=l.p;if(l.due&&(!x.next||l.due<x.next))x.next=l.due}
+    const closed=x.lines.filter(l=>/^C/.test(l.c.st)&&l.c.close);x.last=closed.reduce((a,l)=>l.c.close>a?l.c.close:a,"");x.y12=closed.filter(l=>l.c.close>=yr).reduce((a,l)=>a+l.p,0);
+    x.current=cur.length>0;x.cons=[...new Set(cur.map(l=>l.c.id))]}
+  OR._bill={per,subItems,icls,lastDays};return OR._bill}
+
+/* ---------- one record per customer company: devices, SIMs, POR and contacts joined ---------- */
+function orBuild(){const m=M();const con=(OR.con&&OR.con.rows)||[];const B=orBilling();const ST=settings();const EXC=new Set((ST.excluded||[]).map(String));
+  const recs=[],byKey=new Map(),byCo=new Map();
+  const mk=(name,co)=>{const r={name,key:orKey(name),co,devices:co?co.devices:[],sims:[],contacts:[],por:null,cust:null,kind:"customer",dealer:"",agent:co?co.agent:"",jasperOnly:!co};recs.push(r);if(r.key&&!byKey.has(r.key))byKey.set(r.key,r);if(co)byCo.set(co,r);return r};
+  for(const co of m.companies)mk(co.name,co);
+  for(const s of m.simList){if(s.company){const r=byCo.get(s.company);if(r){r.sims.push(s);continue}}const nm=String(s.customer||"").trim();if(!nm)continue;const k=orKey(nm);let r=byKey.get(k);if(!r)r=mk(nm,null);r.sims.push(s)}
+  const findRec=name=>{const k=orKey(name);if(!k)return null;if(byKey.has(k))return byKey.get(k);const tk=new Set(k.split(" ").filter(w=>w.length>1));let best=null,bs=0;for(const r of recs){if(!r.key)continue;if(r.key.startsWith(k+" ")||k.startsWith(r.key+" ")){if(.9>bs){bs=.9;best=r}continue}const t2=new Set(r.key.split(" ").filter(w=>w.length>1));let i=0;tk.forEach(w=>{if(t2.has(w))i++});const sc=i/((tk.size+t2.size-i)||1);if(sc>bs){bs=sc;best=r}}return bs>=.8?best:null};
+  for(const c of con){let r=findRec(c.co);if(!r)r=mk(c.co,null);r.contacts.push(Object.assign({from:"Contact list (Rik)"},c));if(c.kind==="dealer"){r.kind="dealer";if(c.under)r.dealer=c.under}if(c.por&&!r.porNum)r.porNum=c.por}
+  for(const r of recs){/* POR customer record: number from the contact list first, then a name match */
+    const C=OR.cust;let cu=null;if(C&&C.list.length){if(r.porNum)cu=C.byNum.get(orCn(r.porNum))||null;if(!cu)cu=orFindCust(r.name)}r.cust=cu;if(cu&&!r.porNum)r.porNum=cu.n;
+    if(cu)r.contacts.push({from:"POR customer list (Masum)",co:cu.name,name:cu.contact||"",phone:[cu.phone,cu.phone2].filter(Boolean).join("; "),email:cu.email||"",addr:cu.addr||"",por:cu.n,office:!cu.contact});
+    r.bill=B&&r.porNum?B.per.get(orCn(r.porNum))||null:null;
+    const ds=r.devices;r.dev={n:ds.length,active:ds.filter(d=>d.active).length,paused:ds.filter(d=>d.lic==="paused").length,soon:ds.filter(d=>d.lic==="expiring").length,expired:ds.filter(d=>d.lic==="expired").length,unknown:ds.filter(d=>d.lic==="unknown").length};
+    r.dev.last=ds.reduce((a,d)=>d.last&&(!a||d.last>a)?d.last:a,null);r.dev.b={d30:[],d60:[],d90:[],old:[],never:[]};for(const d of ds)r.dev.b[orBucket(d.last?orDays(d.last):null)].push(d);
+    const ss=r.sims;const lu=s=>s.session&&/true|yes|1/i.test(String(s.session))?new Date():s.lastSes;r.sim={n:ss.length,active:ss.filter(s=>s.active).length,off:ss.filter(s=>!s.active).length};
+    r.sim.last=ss.reduce((a,s)=>{const t=lu(s);return t&&(!a||t>a)?t:a},null);r.sim.b={d30:[],d60:[],d90:[],old:[],never:[],nc:[]};for(const s of ss){if(!s.sesChecked&&!lu(s)){r.sim.b.nc.push(s);continue}r.sim.b[orBucket(lu(s)?orDays(lu(s)):null)].push(s)}
+    /* contacts: unique phones / emails / names */
+    const ph=new Set(),em=new Set(),nm=new Set();for(const c of r.contacts){String(c.phone||"").split(/[;\/]|\s{2,}/).map(orPhone).filter(Boolean).forEach(p=>ph.add(p));orMail(c.email).forEach(e=>em.add(e.toLowerCase()));if(c.name)nm.add(c.name.trim())}
+    r.phones=[...ph];r.emails=[...em];r.names=[...nm];r.grp=(r.phones.length?"P":"")+(r.emails.length?"E":"");r.grp=r.grp==="PE"?"g1":r.grp==="E"?"g2":r.grp==="P"?"g3":"g4";
+    r.active=r.dev.active+r.sim.active>0;r.excluded=r.co&&EXC.has(String(r.co.id))}
+  const list=recs.filter(r=>!r.excluded&&(r.dev.n||r.sim.n||r.contacts.length));list.sort((a,b)=>(b.dev.n+b.sim.n)-(a.dev.n+a.sim.n)||a.name.localeCompare(b.name));return list}
+const OR_G={g1:{l:"Phone ✓ · Email ✓",s:"Both",cls:"p-ok"},g2:{l:"Phone ✗ · Email ✓",s:"Email only",cls:"p-acc"},g3:{l:"Phone ✓ · Email ✗",s:"Phone only",cls:"p-warn"},g4:{l:"Phone ✗ · Email ✗",s:"No contact",cls:"p-bad"}};
+
+/* ---------- UI helpers ---------- */
+const orNum=(n,onClick,cls)=>n?el("button",{class:"or-n "+(cls||""),onclick:e=>{e.stopPropagation();onClick()}},fmt(n)):el("span",{class:"or-z",text:"0"});
+const orDevs=(r,title,list)=>DR.devices(r.name+" · "+title,list,"lic");
+const orSims=(r,title,list)=>DR.sims(r.name+" · "+title,list,"status");
+const orAgo=d=>{if(!d)return el("span",{class:"or-z",text:"never"});const n=orDays(d);return el("span",{class:"pill "+(n<=30?"p-ok":n<=60?"p-acc":n<=90?"p-warn":"p-bad"),title:fmtDate(d),text:n<=0?"today":n+" d ago"})};
+function orFilters(v,list,rerender,extra){const q=el("input",{class:"inp",type:"search",placeholder:"Search company, contact, phone, email, POR #…",value:OR.q,oninput:e=>{OR.q=e.target.value;clearTimeout(OR._t);OR._t=setTimeout(rerender,200)},style:"min-width:280px"});
+  const ks=el("div",{class:"seg"},[["all","All"],["customer","Customers"],["dealer","Dealers"],["active","Using our service"]].map(([k,l])=>el("button",{class:OR.kind===k?"on":"",onclick:()=>{OR.kind=k;rerender()}},l)));
+  return el("div",{class:"filters"},q,ks,...(extra||[]))}
+function orMatch(r){const qq=qNorm(OR.q);if(OR.kind==="customer"&&r.kind!=="customer")return false;if(OR.kind==="dealer"&&r.kind!=="dealer")return false;if(OR.kind==="active"&&!r.active)return false;
+  if(!qq)return true;return (r.name+" "+r.names.join(" ")+" "+r.phones.join(" ")+" "+r.emails.join(" ")+" "+(r.porNum||"")+" "+r.agent).toLowerCase().includes(qq)}
+
+/* company card: the three phases side by side for one customer */
+function orCard(r){const host=$("#drawerHost");host.textContent="";document.body.style.overflow="hidden";
+  const row=(l,v)=>el("div",{class:"or-kv"},el("span",{text:l}),el("b",{},v==null||v===""?"—":v));
+  const bk=(o,isSim)=>el("div",{class:"or-bk"},...OR_B.map(([k,l])=>row(l,orNum(o.b[k].length,()=>isSim?orSims(r,"last used "+l,o.b[k]):orDevs(r,"last online "+l,o.b[k])))),isSim&&o.b.nc.length?row("Last use not checked",orNum(o.b.nc.length,()=>orSims(r,"last use not checked",o.b.nc))):null);
+  const ph1=el("div",{class:"card"},el("h3",{text:"1 · iConvNet devices"}),row("Total devices",orNum(r.dev.n,()=>orDevs(r,"all devices",r.devices))),row("Active",orNum(r.dev.active,()=>orDevs(r,"active",r.devices.filter(d=>d.active)),"ok")),row("Paused",orNum(r.dev.paused,()=>orDevs(r,"paused",r.devices.filter(d=>d.lic==="paused")))),row("Soon to expire",orNum(r.dev.soon,()=>orDevs(r,"soon to expire",r.devices.filter(d=>d.lic==="expiring")),"warn")),row("Expired",orNum(r.dev.expired,()=>orDevs(r,"expired",r.devices.filter(d=>d.lic==="expired")),"bad")),row("Last active",r.dev.last?fmtDate(r.dev.last):"—"),el("h4",{text:"Last online"}),bk(r.dev,false),
+    el("h3",{style:"margin-top:14px",text:"SIM cards"}),row("Total SIMs",orNum(r.sim.n,()=>orSims(r,"all SIMs",r.sims))),row("Active",orNum(r.sim.active,()=>orSims(r,"active SIMs",r.sims.filter(s=>s.active)),"ok")),row("Paused / deactivated",orNum(r.sim.off,()=>orSims(r,"paused / deactivated SIMs",r.sims.filter(s=>!s.active)))),row("Last active",r.sim.last?fmtDate(r.sim.last):"—"),el("h4",{text:"Last used (data session)"}),bk(r.sim,true));
+  const b=r.bill;const ph2=el("div",{class:"card"},el("h3",{text:"2 · Billing (Point of Rental)"}),row("POR customer #",r.porNum||"not linked"),
+    !OR.por?el("p",{class:"hint",text:OR.porErr||"Point of Rental contracts not loaded."}):!b?el("p",{class:"hint",text:r.porNum?"No subscription lines found for this customer number.":"Link a POR customer number (contact list or customer list) to see what we charge."}):el("div",{},
+      row("Licences charged",fmt(b.lic)),row("SIM cards (data) charged",fmt(b.sim)),b.other?row("Other subscription items",fmt(b.other)):null,row("Charged per cycle (open contracts)",orMoney(b.amt)),row("Next bill date",b.next||"—"),row("Last closed cycle",b.last||"—"),row("Billed in the last 12 months",orMoney(b.y12)),b.cons.length?row("Open contracts",b.cons.join(", ")):null,
+      el("h4",{text:"Charged vs in use"}),row("Licences: charged / active devices",el("span",{class:"pill "+(b.lic===r.dev.active?"p-ok":b.lic<r.dev.active?"p-bad":"p-warn"),text:fmt(b.lic)+" / "+fmt(r.dev.active)})),row("SIMs: charged / active SIMs",el("span",{class:"pill "+(b.sim===r.sim.active?"p-ok":b.sim<r.sim.active?"p-bad":"p-warn"),text:fmt(b.sim)+" / "+fmt(r.sim.active)})),
+      el("h4",{text:b.current?"Lines being charged now":"No open subscription contract"}),el("div",{class:"or-lines"},...b.recent.slice(0,40).map(l=>el("div",{},el("span",{class:"mono",text:l.c.id}),el("span",{text:l.it.name||l.it.num}),el("span",{class:"mono",text:"× "+fmt(l.q)}),el("span",{class:"mono",text:orMoney(l.p)}),el("span",{class:"hint",text:/^O/.test(l.c.st)?"next "+(l.due||"?"):l.d}))))));
+  const ph3=el("div",{class:"card"},el("h3",{text:"3 · Contacts"}),el("div",{style:"margin-bottom:8px"},el("span",{class:"pill "+OR_G[r.grp].cls,text:OR_G[r.grp].l})),
+    row("Phones",r.phones.length?el("span",{},...r.phones.map((p,i)=>[i?el("br"):null,el("a",{href:"tel:"+p.replace(/\D/g,""),text:p})])):"—"),row("Emails",r.emails.length?el("span",{},...r.emails.map((e,i)=>[i?el("br"):null,el("a",{href:"mailto:"+e,text:e})])):"—"),
+    el("h4",{text:"People & sources"}),el("div",{class:"or-people"},...(r.contacts.length?r.contacts.map(c=>el("div",{class:"or-person"},el("b",{text:c.name||(c.office?"Main office / accounts":"—")}),c.role?el("span",{class:"hint",text:c.role}):null,c.phone?el("span",{text:"☎ "+c.phone}):null,c.email?el("span",{text:"✉ "+c.email}):null,c.addr?el("span",{class:"hint",text:c.addr}):null,el("span",{class:"pill p-idle",text:c.from}))):[el("p",{class:"hint",text:"No contact on file yet."})])),
+    r.dealer?el("p",{class:"hint",text:"Dealer for: "+r.dealer}):null);
+  const box=el("div",{class:"drawer or-drawer",role:"dialog","aria-modal":"true","aria-label":r.name},el("div",{class:"dr-h"},el("div",{style:"flex:1"},el("h2",{text:r.name}),el("p",{text:[r.kind==="dealer"?"Dealer":"Customer",r.agent?"Agent: "+r.agent:"",r.jasperOnly?"Jasper only (no iConvNet company)":"",r.porNum?"POR #"+r.porNum:""].filter(Boolean).join(" · ")})),el("button",{class:"ibtn",onclick:closeDrawer,"aria-label":"Close"},icon("x"))),
+    el("div",{class:"dr-body"},el("div",{class:"or-3"},ph1,ph2,ph3)));
+  host.append(el("div",{class:"scrim",onclick:closeDrawer}),box)}
+
+/* ---------- the view ---------- */
+VIEWS.outreach=v=>{
+  const rerender=()=>render(true);
+  const need=[];if(!OR.con&&!OR.conP)need.push(orContacts());if(!OR.cust&&!OR.custP)need.push(orCust());if(orCanEdit()&&!OR.por&&!OR.porP&&!OR.porErr)need.push(orPor().catch(()=>{}));
+  if(need.length){Promise.all(need).then(()=>{OR._list=null;if(S.view==="outreach")rerender()}).catch(e=>{toast("Outreach: "+(e.message||e));if(S.view==="outreach")rerender()})}
+  const loading=(OR.conP&&!OR.con)||(OR.custP&&!OR.cust);
+  const list=orBuild();const shown=list.filter(orMatch);
+  v.append(secH("Customer outreach","Every customer using our PoC service, company by company: devices and SIMs, what we charge in Point of Rental, and who to contact. Click a company for its full card.",
+    el("button",{class:"btn",onclick:()=>orExport(list)},icon("dl"),"Master workbook (.xlsx)")));
+  v.append(el("div",{class:"seg invtabs",style:"margin-bottom:14px"},OR_TABS.map(([k,l])=>el("button",{class:OR.tab===k?"on":"",onclick:()=>{OR.tab=k;rerender()}},l))));
+  if(loading)v.append(el("div",{class:"hint",style:"margin-bottom:10px",text:"Loading contact and customer lists…"}));
+  ({usage:orUsage,billing:orBillingView,contacts:orContactsView}[OR.tab]||orUsage)(v,list,shown,rerender)};
+
+function orUsage(v,list,shown,rerender){const T=(f)=>shown.reduce((a,r)=>a+f(r),0);
+  v.append(el("div",{class:"kpis"},
+    kpi({label:"Companies",value:shown.length,ic:"companies",note:fmt(shown.filter(r=>r.active).length)+" using the service now"}),
+    kpi({label:"Devices (iConvNet)",value:T(r=>r.dev.n),ic:"devices",note:fmt(T(r=>r.dev.active))+" active"}),
+    kpi({label:"Paused · expired",value:T(r=>r.dev.paused+r.dev.expired),ic:"power",note:fmt(T(r=>r.dev.paused))+" paused · "+fmt(T(r=>r.dev.expired))+" expired"}),
+    kpi({label:"Soon to expire",value:T(r=>r.dev.soon),ic:"licences",cls:"orange"}),
+    kpi({label:"SIM cards",value:T(r=>r.sim.n),ic:"sims",note:fmt(T(r=>r.sim.active))+" active · "+fmt(T(r=>r.sim.off))+" paused / off"}),
+    kpi({label:"Devices online ≤30 days",value:T(r=>r.dev.b.d30.length),ic:"online",note:fmt(T(r=>r.dev.b.d60.length))+" · 31–60 d, "+fmt(T(r=>r.dev.b.d90.length))+" · 61–90 d"}),
+    kpi({label:"SIMs used ≤30 days",value:T(r=>r.sim.b.d30.length),ic:"sims",note:fmt(T(r=>r.sim.b.d60.length+r.sim.b.d90.length))+" · 31–90 d"}),
+    kpi({label:"Not seen 90+ days",value:T(r=>r.dev.b.old.length+r.dev.b.never.length),ic:"alerts",note:"devices offline 90+ days or never"})));
+  v.append(orFilters(v,list,rerender,[el("button",{class:"btn sm",onclick:()=>exportCSV("Outreach devices and SIMs",["Company","Type","Agent","Devices","Active","Paused","Soon to expire","Expired","Last active (device)","Online 0-30 d","31-60 d","61-90 d","90+ d","Never","SIMs","SIM active","SIM paused/deactivated","Last active (SIM)","SIM used 0-30 d","31-60 d","61-90 d","90+ d","Never used","Not checked"],shown.map(r=>[r.name,r.kind,r.agent,r.dev.n,r.dev.active,r.dev.paused,r.dev.soon,r.dev.expired,orIso(r.dev.last),r.dev.b.d30.length,r.dev.b.d60.length,r.dev.b.d90.length,r.dev.b.old.length,r.dev.b.never.length,r.sim.n,r.sim.active,r.sim.off,orIso(r.sim.last),r.sim.b.d30.length,r.sim.b.d60.length,r.sim.b.d90.length,r.sim.b.old.length,r.sim.b.never.length,r.sim.b.nc.length]))},icon("dl"),"CSV")]));
+  const c=(l,v,f,num=true)=>({l,v,f,num});
+  v.append(el("div",{class:"card mt or-tbl"},el("div",{class:"or-legend"},el("span",{class:"or-gh"},"iConvNet devices"),el("span",{class:"or-gh sim"},"SIM cards"),el("span",{class:"hint",text:"Last online / last used: 30 = 0–30 days · 60 = 31–60 · 90 = 61–90 · 90+ includes never"})),
+    table([c("Company",r=>r.name,r=>el("div",{},el("b",{text:r.name}),r.kind==="dealer"?el("span",{class:"pill p-acc",style:"margin-left:6px",text:"dealer"}):null,r.jasperOnly?el("span",{class:"pill p-idle",style:"margin-left:6px",text:"Jasper only"}):null),false),
+      c("Devices",r=>r.dev.n,r=>orNum(r.dev.n,()=>orDevs(r,"all devices",r.devices))),
+      c("Active",r=>r.dev.active,r=>orNum(r.dev.active,()=>orDevs(r,"active",r.devices.filter(d=>d.active)),"ok")),
+      c("Paused",r=>r.dev.paused,r=>orNum(r.dev.paused,()=>orDevs(r,"paused",r.devices.filter(d=>d.lic==="paused")))),
+      c("Soon exp.",r=>r.dev.soon,r=>orNum(r.dev.soon,()=>orDevs(r,"soon to expire",r.devices.filter(d=>d.lic==="expiring")),"warn")),
+      c("Expired",r=>r.dev.expired,r=>orNum(r.dev.expired,()=>orDevs(r,"expired",r.devices.filter(d=>d.lic==="expired")),"bad")),
+      c("Last active",r=>r.dev.last?+r.dev.last:0,r=>r.dev.n?orAgo(r.dev.last):"—",false),
+      c("30",r=>r.dev.b.d30.length,r=>orNum(r.dev.b.d30.length,()=>orDevs(r,"online 0–30 days",r.dev.b.d30))),
+      c("60",r=>r.dev.b.d60.length,r=>orNum(r.dev.b.d60.length,()=>orDevs(r,"last online 31–60 days",r.dev.b.d60))),
+      c("90",r=>r.dev.b.d90.length,r=>orNum(r.dev.b.d90.length,()=>orDevs(r,"last online 61–90 days",r.dev.b.d90))),
+      c("90+",r=>r.dev.b.old.length+r.dev.b.never.length,r=>orNum(r.dev.b.old.length+r.dev.b.never.length,()=>orDevs(r,"offline 90+ days or never",r.dev.b.old.concat(r.dev.b.never)),"bad")),
+      c("SIMs",r=>r.sim.n,r=>orNum(r.sim.n,()=>orSims(r,"all SIMs",r.sims))),
+      c("Active",r=>r.sim.active,r=>orNum(r.sim.active,()=>orSims(r,"active SIMs",r.sims.filter(s=>s.active)),"ok")),
+      c("Paused / off",r=>r.sim.off,r=>orNum(r.sim.off,()=>orSims(r,"paused / deactivated SIMs",r.sims.filter(s=>!s.active)))),
+      c("Last used",r=>r.sim.last?+r.sim.last:0,r=>r.sim.n?orAgo(r.sim.last):"—",false),
+      c("30",r=>r.sim.b.d30.length,r=>orNum(r.sim.b.d30.length,()=>orSims(r,"used 0–30 days",r.sim.b.d30))),
+      c("60",r=>r.sim.b.d60.length,r=>orNum(r.sim.b.d60.length,()=>orSims(r,"last used 31–60 days",r.sim.b.d60))),
+      c("90",r=>r.sim.b.d90.length,r=>orNum(r.sim.b.d90.length,()=>orSims(r,"last used 61–90 days",r.sim.b.d90))),
+      c("90+",r=>r.sim.b.old.length+r.sim.b.never.length,r=>orNum(r.sim.b.old.length+r.sim.b.never.length,()=>orSims(r,"not used 90+ days or never",r.sim.b.old.concat(r.sim.b.never)),"bad"))],
+      shown,{onRow:orCard,sort:1,dir:-1,limit:400})))}
+
+function orBillingView(v,list,shown,rerender){
+  if(!orCanEdit()){v.append(el("div",{class:"empty"},el("h3",{text:"Billing is for admins and managers"})));return}
+  if(!OR.por){v.append(el("div",{class:"empty"},el("h3",{text:OR.porErr?"Point of Rental data not available":"Loading Point of Rental contracts…"}),el("p",{text:OR.porErr||"Reading the sales lines, contracts and item master files."}),OR.porErr?el("a",{href:"#products",text:"Open Products → Files"}):null));return}
+  const B=orBilling();const withB=shown.filter(r=>r.bill&&r.bill.current);const T=f=>withB.reduce((a,r)=>a+f(r),0);
+  const gapL=shown.filter(r=>r.bill&&r.bill.current&&r.bill.lic<r.dev.active),gapS=shown.filter(r=>r.bill&&r.bill.current&&r.bill.sim<r.sim.active),noBill=shown.filter(r=>r.active&&!(r.bill&&r.bill.current)&&r.kind==="customer");const withB0=shown.filter(r=>r.bill&&r.bill.current);
+  v.append(el("div",{class:"kpis"},
+    kpi({label:"Companies billed",value:withB.length,ic:"companies",note:"subscription lines in Point of Rental"}),
+    kpi({label:"Licences charged",value:T(r=>r.bill.lic),ic:"licences",note:"vs "+fmt(T(r=>r.dev.active))+" active devices"}),
+    kpi({label:"SIM cards charged",value:T(r=>r.bill.sim),ic:"sims",note:"vs "+fmt(T(r=>r.sim.active))+" active SIMs"}),
+    kpi({label:"Charged per monthly cycle",value:T(r=>r.bill.amt),ic:"savings",fmtFn:orMoney,note:orMoney(T(r=>r.bill.y12))+" billed in the last 12 months"}),
+    kpi({label:"Fewer licences charged than active",value:gapL.length,ic:"alerts",cls:gapL.length?"alarm":"",note:fmt(gapL.reduce((a,r)=>a+r.dev.active-r.bill.lic,0))+" devices not charged",onClick:()=>{OR.q="";OR._gap="lic";rerender()}}),
+    kpi({label:"Fewer SIMs charged than active",value:gapS.length,ic:"alerts",cls:gapS.length?"orange":"",note:fmt(gapS.reduce((a,r)=>a+r.sim.active-r.bill.sim,0))+" SIMs not charged",onClick:()=>{OR._gap="sim";rerender()}}),
+    kpi({label:"Using service, no POR billing found",value:noBill.length,ic:"alerts",onClick:()=>{OR._gap="none";rerender()}}),
+    kpi({label:"Subscription items",value:B.subItems.size,ic:"products",note:"Point of Rental items counted · see the list below"})));
+  const gf=OR._gap;const rows=gf==="lic"?gapL:gf==="sim"?gapS:gf==="none"?noBill:shown.filter(r=>r.bill||r.active);
+  v.append(orFilters(v,list,rerender,[el("div",{class:"seg"},[["","All"],["lic","Licence gap"],["sim","SIM gap"],["none","No billing"]].map(([k,l])=>el("button",{class:(gf||"")===k?"on":"",onclick:()=>{OR._gap=k||null;rerender()}},l))),
+    el("button",{class:"btn sm",onclick:()=>exportCSV("Outreach billing",["Company","POR #","Licences charged","Active devices","Licence difference","SIMs charged","Active SIMs","SIM difference","Other items","Open contracts","Next bill","Charged per cycle","Last closed cycle","Billed last 12 months"],rows.map(r=>{const b=r.bill||{};return [r.name,r.porNum||"",b.lic||0,r.dev.active,(b.lic||0)-r.dev.active,b.sim||0,r.sim.active,(b.sim||0)-r.sim.active,b.other||0,(b.cons||[]).join(" "),b.next||"",b.amt||0,b.last||"",b.y12||0]}))},icon("dl"),"CSV")]));
+  const diff=(a,b)=>{const d=a-b;return el("span",{class:"pill "+(d===0?"p-ok":d<0?"p-bad":"p-warn"),text:d===0?"=":d>0?"+"+d:String(d)})};
+  v.append(el("div",{class:"card mt"},table([{l:"Company",v:r=>r.name,f:r=>el("b",{text:r.name})},{l:"POR #",v:r=>r.porNum||"",f:r=>r.porNum||el("span",{class:"or-z",text:"not linked"})},
+    {l:"Licences charged",num:true,v:r=>r.bill?r.bill.lic:-1,f:r=>r.bill?fmt(r.bill.lic):"—"},{l:"Active devices",num:true,v:r=>r.dev.active},{l:"Diff",v:r=>(r.bill?r.bill.lic:0)-r.dev.active,f:r=>diff(r.bill?r.bill.lic:0,r.dev.active)},
+    {l:"SIMs charged",num:true,v:r=>r.bill?r.bill.sim:-1,f:r=>r.bill?fmt(r.bill.sim):"—"},{l:"Active SIMs",num:true,v:r=>r.sim.active},{l:"Diff",v:r=>(r.bill?r.bill.sim:0)-r.sim.active,f:r=>diff(r.bill?r.bill.sim:0,r.sim.active)},
+    {l:"Next bill",v:r=>r.bill?r.bill.next||"":"",f:r=>r.bill?(r.bill.current?el("span",{class:"pill p-ok",text:r.bill.next||"open"}):el("span",{class:"pill p-warn",title:"Last closed cycle "+(r.bill.last||"—"),text:"ended "+(r.bill.last||"")})):"—"},
+    {l:"Per cycle $",num:true,v:r=>r.bill?r.bill.amt:0,f:r=>r.bill?orMoney(r.bill.amt):"—"},{l:"12 months $",num:true,v:r=>r.bill?r.bill.y12:0,f:r=>r.bill?orMoney(r.bill.y12):"—"}],rows,{onRow:orCard,sort:9,dir:-1,limit:400})));
+  /* which POR items count as subscriptions */
+  const si=[...B.subItems.values()].sort((a,b)=>b.amt-a.amt);const canSet=S.role==="admin";const pick=(settings().outreach||{}).items||{};
+  const saveSet=async patch=>{const o=Object.assign({},settings().outreach||{},patch);await S.db.doc("settings/main").set({outreach:o},{merge:true});OR._bill=null;toast("Saved");};
+  const R=orRules();const inpL=el("input",{class:"inp",value:R.lic,style:"width:100%"}),inpS=el("input",{class:"inp",value:R.sim,style:"width:100%"}),inpX=el("input",{class:"inp",value:R.excl||"",style:"width:100%"}),inpD=el("input",{class:"inp",type:"number",min:7,max:400,value:B.lastDays,style:"width:90px"});
+  v.append(el("details",{class:"card mt"},el("summary",{},el("b",{text:"Which Point of Rental items count as subscriptions ("+si.length+" found)"})),
+    el("p",{class:"hint",text:"Items are matched by name. Licence words and SIM / data words decide the column; excluded words (accessories) are skipped. Admins can fix a single item with the dropdown. Point of Rental bills subscriptions as monthly cycle contracts: “charged now” = lines on OPEN contracts, plus subscription items sold on an invoice in the last "+B.lastDays+" days (dealer D_ items). 12-month totals come from closed cycles."}),
+    canSet?el("div",{class:"grid g2",style:"gap:10px;margin:10px 0"},el("label",{},"Licence words (regular expression)",inpL),el("label",{},"SIM / data words",inpS),el("label",{},"Exclude words",inpX),el("label",{},"Billing window (days) ",inpD),el("div",{},el("button",{class:"btn pri",onclick:()=>saveSet({rules:{lic:inpL.value,sim:inpS.value,excl:inpX.value},days:+inpD.value||45}).then(rerender)},"Save rules"),el("button",{class:"btn",style:"margin-left:8px",onclick:()=>saveSet({rules:null,days:null}).then(rerender)},"Reset"))):null,
+    table([{l:"Item #",v:x=>x.it.num},{l:"Name",v:x=>x.it.name},{l:"Counts as",v:x=>x.k,f:x=>canSet?el("select",{class:"inp",onchange:e=>{const p=Object.assign({},pick);p[x.it.num]=e.target.value;saveSet({items:p}).then(rerender)}},[["lic","Licence"],["sim","SIM / data"],["other","Other subscription"],["no","Not a subscription"]].map(([k,l])=>el("option",{value:k,selected:x.k===k},l))):x.k},{l:"Lines",num:true,v:x=>x.n},{l:"Customers",num:true,v:x=>x.cus.size},{l:"Billed $ (all time)",num:true,v:x=>x.amt,f:x=>orMoney(x.amt)}],si,{sort:5,dir:-1,limit:200}),
+    el("p",{class:"hint",text:"Files: "+[OR.por.files.lines,OR.por.files.contracts,OR.por.files.items].join(" · ")})))}
+
+function orContactsView(v,list,shown,rerender){
+  const cnt=g=>shown.filter(r=>r.grp===g).length;const G=OR.grp;
+  v.append(el("div",{class:"kpis or-g4"},...["g1","g2","g3","g4"].map((g,i)=>kpi({label:(i+1)+" · "+OR_G[g].l,value:cnt(g),ic:g==="g4"?"alerts":"outreach",cls:G===g?"solid":g==="g4"?"alarm":"",note:OR_G[g].s+" · click to show",onClick:()=>{OR.grp=OR.grp===g?"all":g;rerender()}}))));
+  /* upload Rik's list */
+  const meta=OR.con&&OR.con.meta;const fi=el("input",{type:"file",accept:".xlsx,.xls,.csv",hidden:true,onchange:async e=>{const f=e.target.files[0];if(!f)return;try{st.textContent="Reading "+f.name+"…";const rows=await orParseContacts(f);st.textContent="Saving "+rows.length+" contact rows…";await orSaveContacts(rows,f.name);OR._list=null;toast(rows.length+" contact rows saved");rerender()}catch(x){st.textContent=x.message||String(x)}}});
+  const st=el("span",{class:"hint",text:meta?`Contact list: ${meta.file} · ${fmt(meta.count)} rows · ${new Date(meta.at).toLocaleDateString("en-CA")}${meta.by?" · "+meta.by:""}`:"No contact list uploaded yet."});
+  const cust=OR.cust&&OR.cust.meta;
+  v.append(el("div",{class:"grid g2 mt"},
+    el("div",{class:"card"},el("h3",{text:"Rik's list — outreach contact sheet"}),S.role==="admin"?el("label",{class:"drop",tabindex:0,ondragover:e=>{e.preventDefault()},ondrop:e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){fi.files=e.dataTransfer.files;fi.dispatchEvent(new Event("change"))}}},el("div",{class:"drop-ic"},icon("upload")),el("b",{text:"Drop the outreach Excel here, or click to choose"}),el("span",{class:"hint",text:"Sheets with Company · Contact · Phone · Email (· POR #) columns. Customers and Dealers sheets are both read; “Our accounts” is skipped."}),fi):null,st),
+    el("div",{class:"card"},el("h3",{text:"Masum's list — Point of Rental customer list"}),el("p",{class:"hint",text:cust?`${fmt(OR.cust.list.length)} POR customers · uploaded ${new Date(cust.at).toLocaleDateString("en-CA")}. Matched by the POR # in the contact sheet first, then by company name.`:"Upload the POR customer list in Products → Files (Customer list card)."}),
+      el("p",{class:"hint",text:"Master = both lists joined per company. Phones and emails are de-duplicated; every person is kept."}))));
+  const rows=shown.filter(r=>G==="all"||r.grp===G);
+  const copy=(arr,l)=>{const t=arr.join("; ");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(arr.length+" "+l+" copied")).catch(()=>{prompt("Copy:",t)})};
+  v.append(orFilters(v,list,rerender,[el("div",{class:"seg"},[["all","All"],["g1","1 · Both"],["g2","2 · Email only"],["g3","3 · Phone only"],["g4","4 · None"]].map(([k,l])=>el("button",{class:G===k?"on":"",onclick:()=>{OR.grp=k;rerender()}},l))),
+    el("button",{class:"btn sm",onclick:()=>copy([...new Set(rows.flatMap(r=>r.emails))],"emails")},"Copy emails ("+fmt(new Set(rows.flatMap(r=>r.emails)).size)+")"),
+    el("button",{class:"btn sm",onclick:()=>exportCSV("Outreach contacts master",["Group","Company","Type","POR #","Contact people","Phones","Emails","Address","Active devices","Active SIMs","Sources"],rows.map(r=>[OR_G[r.grp].l,r.name,r.kind,r.porNum||"",r.names.join("; "),r.phones.join("; "),r.emails.join("; "),(r.contacts.find(c=>c.addr)||{}).addr||"",r.dev.active,r.sim.active,[...new Set(r.contacts.map(c=>c.from))].join("; ")]))},icon("dl"),"CSV")]));
+  v.append(el("div",{class:"card mt"},table([{l:"Group",v:r=>r.grp,f:r=>el("span",{class:"pill "+OR_G[r.grp].cls,text:OR_G[r.grp].s})},{l:"Company",v:r=>r.name,f:r=>el("div",{},el("b",{text:r.name}),r.kind==="dealer"?el("span",{class:"pill p-acc",style:"margin-left:6px",text:"dealer"}):null)},{l:"POR #",v:r=>r.porNum||""},
+    {l:"Contact people",v:r=>r.names.join(", "),f:r=>r.names.length?el("span",{},...r.names.map((n,i)=>[i?el("br"):null,n])):el("span",{class:"or-z",text:"—"})},
+    {l:"Phone / mobile",v:r=>r.phones.length,f:r=>r.phones.length?el("span",{},...r.phones.map((p,i)=>[i?el("br"):null,el("a",{href:"tel:"+p.replace(/\D/g,""),text:p})])):el("span",{class:"pill p-bad",text:"none"})},
+    {l:"Email",v:r=>r.emails.length,f:r=>r.emails.length?el("span",{},...r.emails.map((e,i)=>[i?el("br"):null,el("a",{href:"mailto:"+e,text:e})])):el("span",{class:"pill p-bad",text:"none"})},
+    {l:"Active devices",num:true,v:r=>r.dev.active},{l:"Active SIMs",num:true,v:r=>r.sim.active},
+    {l:"Source",v:r=>r.contacts.map(c=>c.from).join(","),f:r=>{const s=new Set(r.contacts.map(c=>c.from.startsWith("POR")?"Masum":"Rik"));return s.size?[...s].join(" + "):el("span",{class:"or-z",text:"none"})}}],rows,{onRow:orCard,sort:6,dir:-1,limit:500})))}
+
+/* master workbook: one sheet per phase + one per contact group */
+function orExport(list){xlsxBook(({X,wb,sheet})=>{
+  const sh=(name,head,rows,w)=>X.utils.book_append_sheet(wb,sheet([head,...rows],w),name);
+  const today=new Date().toISOString().slice(0,10);
+  sh("Summary",["Customer outreach — "+today,""],[["Companies",list.length],["Using the service now",list.filter(r=>r.active).length],["Devices",list.reduce((a,r)=>a+r.dev.n,0)],["Active devices",list.reduce((a,r)=>a+r.dev.active,0)],["SIM cards",list.reduce((a,r)=>a+r.sim.n,0)],["Active SIMs",list.reduce((a,r)=>a+r.sim.active,0)],[],...["g1","g2","g3","g4"].map((g,i)=>[(i+1)+". "+OR_G[g].l,list.filter(r=>r.grp===g).length])],[38,14]);
+  const mrow=r=>{const b=r.bill||{};return [OR_G[r.grp].l,r.name,r.kind,r.agent||"",r.porNum||"",r.names.join("; "),r.phones.join("; "),r.emails.join("; "),(r.contacts.find(c=>c.addr)||{}).addr||"",r.dev.n,r.dev.active,r.dev.paused,r.dev.soon,r.dev.expired,orIso(r.dev.last),r.dev.b.d30.length,r.dev.b.d60.length,r.dev.b.d90.length,r.dev.b.old.length+r.dev.b.never.length,r.sim.n,r.sim.active,r.sim.off,orIso(r.sim.last),r.sim.b.d30.length,r.sim.b.d60.length,r.sim.b.d90.length,r.sim.b.old.length+r.sim.b.never.length,r.bill?b.lic:"",r.bill?b.sim:"",r.bill?b.next||"":"",r.bill?Math.round(b.amt*100)/100:"",r.bill?Math.round(b.y12*100)/100:"",[...new Set(r.contacts.map(c=>c.from))].join("; ")]};
+  const mh=["Contact group","Company","Type","Agent","POR #","Contact people","Phones","Emails","Address","Devices","Active","Paused","Soon to expire","Expired","Device last active","Online 0-30 d","31-60 d","61-90 d","90+ d / never","SIMs","SIM active","SIM paused/off","SIM last used","Used 0-30 d","31-60 d","61-90 d","90+ d / never","Licences charged (POR)","SIMs charged (POR)","Next POR bill","Charged per cycle","Billed last 12 months","Contact sources"];
+  const W=[18,30,10,14,8,30,28,34,36,8,8,8,8,8,12,8,8,8,10,8,8,8,12,8,8,8,10,10,10,12,12,12,30];
+  sh("Master",mh,list.map(mrow),W);
+  ["g1","g2","g3","g4"].forEach((g,i)=>sh((i+1)+" "+OR_G[g].s.replace(/[^A-Za-z ]/g,"").slice(0,25),mh,list.filter(r=>r.grp===g).map(mrow),W));
+  const people=[];for(const r of list)for(const c of r.contacts)people.push([r.name,c.from,c.name||(c.office?"Main office / accounts":""),c.role||"",c.phone||"",c.email||"",c.addr||"",c.por||r.porNum||""]);
+  sh("All contacts",["Company","Source","Contact","Role","Phone","Email","Address","POR #"],people,[30,24,24,14,24,34,36,8]);
+},"Customer outreach master "+new Date().toISOString().slice(0,10)+".xlsx")}
 
 /* ================= boot ================= */
 render();
