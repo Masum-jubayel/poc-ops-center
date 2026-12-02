@@ -3885,7 +3885,7 @@ function orBuild(){const m=M();const con=(OR.con&&OR.con.rows)||[];const B=orBil
     const ph=new Set(),em=new Set(),nm=new Set();for(const c of r.contacts){String(c.phone||"").split(/[;\/]|\s{2,}/).map(orPhone).filter(Boolean).forEach(p=>ph.add(p));orMail(c.email).forEach(e=>em.add(e.toLowerCase()));if(c.name)nm.add(c.name.trim())}
     r.phones=[...ph];r.emails=[...em];r.names=[...nm];r.grp=(r.phones.length?"P":"")+(r.emails.length?"E":"");r.grp=r.grp==="PE"?"g1":r.grp==="E"?"g2":r.grp==="P"?"g3":"g4";
     r.active=r.dev.active+r.sim.active>0;r.excluded=r.co&&EXC.has(String(r.co.id));r.internal=orIsInternal(r.name)}
-  const list=recs.filter(r=>!r.excluded&&(r.dev.n||r.sim.n||r.contacts.length));OR._excluded=recs.filter(r=>r.excluded);list.sort((a,b)=>(b.dev.n+b.sim.n)-(a.dev.n+a.sim.n)||a.name.localeCompare(b.name));return list}
+  const list=recs.filter(r=>!r.excluded&&(r.co||r.dev.n||r.sim.n||r.contacts.length));OR._excluded=recs.filter(r=>r.excluded);list.sort((a,b)=>(b.dev.n+b.sim.n)-(a.dev.n+a.sim.n)||a.name.localeCompare(b.name));return list}
 const OR_INTERNAL=new Set(["Schombrutzki","Angus Family -Patrick","Snow Removal Angus","Inrico Canada","Expert Employee","Expert Mobile Demo","Expert Mobile Rental","Expert mobile USA","Expert Rental Storage","Expert Test","Inrico Demo","Inrico Rental","Inrico Rentals","Inrico Sales","Lime Lite","RikinExpert","Sales #2","Texas Welding","Used Devices","Waiting Room","Expert Other","Expert PoC","Expert PoC Demo","Expert PoC Sales","Expert PoC Rental","Expert Smarthub","Expert USA","Expert Mobile Communications","2G","Commande en préparation","Demo 1","Disabled Licences","OLD","IDC Demo","New Company","Dead Devices","Expired","Pause","Two Way Demo"].map(x=>orKey(x)));
 const orIsInternal=name=>{const k=orKey(name);return OR_INTERNAL.has(k)||((settings().outreach||{}).internal||[]).map(orKey).includes(k)||/^(expert( mobile| poc)?|inrico)\b.*\b(demo|rental|rentals|sales|storage|employee|test|other|smarthub|usa|communications|canada|poc)\b/.test(k)||/\b(demo|dead devices|used devices|waiting room)\b/.test(k)};
 const OR_G={g1:{l:"Phone ✓ · Email ✓",s:"Both",cls:"p-ok"},g2:{l:"Phone ✗ · Email ✓",s:"Email only",cls:"p-acc"},g3:{l:"Phone ✓ · Email ✗",s:"Phone only",cls:"p-warn"},g4:{l:"Phone ✗ · Email ✗",s:"No contact",cls:"p-bad"}};
@@ -4037,8 +4037,9 @@ function orContactsView(v,list,shown,rerender){
 /* contact master: 4 groups, list, edit — used on Outreach and on Fleet map */
 function orContactsBlock(v,rerender,onFleet,rows0){
   if(onFleet)orEnsure(S.view,rerender);
-  const all=rows0||orBuild();const G=OR.grp;const cnt=g=>all.filter(r=>r.grp===g).length;
+  const all=rows0||orBuild();const G=OR.grp;const loadingC=(OR.conP&&!OR.con)||(OR.custP&&!OR.cust);const cnt=g=>all.filter(r=>r.grp===g).length;
   if(onFleet)v.append(el("div",{class:"sec-h",style:"margin-top:26px"},el("div",{},el("h2",{text:"Contact master"}),el("p",{text:"Who to contact at every company. Click a group to see its companies, click a company to edit its people, phones and emails — saved to the database for everyone (also shown on Outreach)."}))));
+  if(loadingC)v.append(el("p",{class:"hint",text:"Loading the contact lists…"}));
   v.append(el("div",{class:"kpis or-g4"+(onFleet?"":"")},...["g1","g2","g3","g4"].map((g,i)=>kpi({label:(i+1)+" · "+OR_G[g].l,value:cnt(g),ic:g==="g4"?"alerts":"outreach",cls:G===g?"solid":g==="g4"?"alarm":"",note:OR_G[g].s+" · click to show the list",onClick:()=>{OR.grp=OR.grp===g?"all":g;rerender()}}))));
   const qq=qNorm(OR.cq||"");const rows=all.filter(r=>(G==="all"||r.grp===G)&&(!qq||(r.name+" "+(r.aka||[]).join(" ")+" "+r.names.join(" ")+" "+r.phones.join(" ")+" "+r.emails.join(" ")+" "+(r.porNum||"")).toLowerCase().includes(qq)));
   const copy=(arr,l)=>{const t=arr.join("; ");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(arr.length+" "+l+" copied")).catch(()=>{prompt("Copy:",t)})};
